@@ -38,6 +38,12 @@ jobs:
           chmod +x build.sh
           ./build.sh
 
+      - name: Show build output
+        run: |
+          pwd
+          ls -la
+          find . -maxdepth 3 -name '*.tar.*' -ls
+
       - name: Save ccache
         if: always()
         uses: actions/cache/save@v4
@@ -49,7 +55,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: spritz-wine-${{ matrix.build_type }}
-          path: ./*.tar.xz
+          path: ./**/*.tar.*
+          if-no-files-found: error
 
   release:
     runs-on: ubuntu-latest
