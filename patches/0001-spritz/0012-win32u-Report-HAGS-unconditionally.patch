@@ -1,0 +1,53 @@
+diff -Naur a/dlls/win32u/d3dkmt.c b/dlls/win32u/d3dkmt.c
+--- a/dlls/win32u/d3dkmt.c	2026-12-04 11:52:03.975001306 +0700
++++ b/dlls/win32u/d3dkmt.c	2026-12-04 11:52:21.170150766 +0700
+@@ -684,8 +684,6 @@
+  */
+ NTSTATUS WINAPI NtGdiDdDDIQueryAdapterInfo( D3DKMT_QUERYADAPTERINFO *desc )
+ {
+-    struct d3dkmt_adapter *adapter;
+-
+     TRACE( "(%p).\n", desc );
+ 
+     if (!desc || !desc->hAdapter || !desc->pPrivateDriverData)
+@@ -715,33 +713,20 @@
+     }
+     case KMTQAITYPE_WDDM_2_7_CAPS:
+     {
+-        VkPhysicalDeviceDriverPropertiesKHR driver_properties;
+-        struct vulkan_physical_device *physical_device;
+-        VkPhysicalDeviceProperties2KHR properties2;
+-        struct vulkan_instance *instance;
+-        D3DKMT_WDDM_2_7_CAPS *data;
++        D3DKMT_WDDM_2_7_CAPS *data = desc->pPrivateDriverData;
+         const char *env;
+ 
+-        if (!(adapter = get_d3dkmt_object( desc->hAdapter, D3DKMT_ADAPTER ))) return STATUS_INVALID_PARAMETER;
+-        if (!(physical_device = adapter->physical_device)) return STATUS_INVALID_PARAMETER;
+-        instance = physical_device->instance;
+-
+-        memset( &driver_properties, 0, sizeof(driver_properties) );
+-        memset( &properties2, 0, sizeof(properties2) );
+-        driver_properties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES_KHR;
+-        properties2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2_KHR;
+-        properties2.pNext = &driver_properties;
+-        instance->p_vkGetPhysicalDeviceProperties2KHR( physical_device->host.physical_device, &properties2 );
++        if (desc->PrivateDriverDataSize < sizeof(*data)) return STATUS_INVALID_PARAMETER;
+ 
+         /*
+-         * Advertise hardware scheduling as enabled for NVIDIA adapters. The
+-         * NVIDIA driver uses userspace submission. Allow overriding this via
+-         * the WINE_DISABLE_HARDWARE_SCHEDULING environment variable.
++         * Advertise hardware scheduling unconditionally. D3DKMT adapter
++         * lookups are unreliable when multiple GPUs share stale LUIDs, and
++         * the NVIDIA driver uses userspace submission regardless.
++         * WINE_DISABLE_HARDWARE_SCHEDULING=1 restores the previous value.
+          */
+-        data = desc->pPrivateDriverData;
+         memset( data, 0, sizeof(*data) );
+         env = getenv( "WINE_DISABLE_HARDWARE_SCHEDULING" );
+-        if ((!env || !*env || *env == '0') && driver_properties.driverID == VK_DRIVER_ID_NVIDIA_PROPRIETARY)
++        if (!env || !*env || *env == '0')
+         {
+             data->HwSchEnabled = 1;
+             data->HwSchSupported = 1;
